@@ -11,10 +11,10 @@ members = [
 ]
 
 [workspace.package]
-version = "0.7.2"
+version = "0.8.0"
 edition = "2024"
 license = "MIT"
-rust-version = "1.85"
+rust-version = "1.95"
 authors = ["oiwn"]
 keywords = ["web-crawler", "async", "executor"]
 categories = ["asynchronous", "web-programming", "concurrency"]
@@ -24,11 +24,11 @@ homepage = "https://github.com/oiwn/capp-rs"
 
 [workspace.dependencies]
 # Workspace crates
-capp-cache = { path = "capp-cache", version = "0.7.2" }
-capp-config = { path = "capp-config", version = "0.7.2" }
-capp-queue = { path = "capp-queue", version = "0.7.2" }
-capp-router = { path = "capp-router", version = "0.7.2" }
-capp-urls = { path = "capp-urls", version = "0.7.2" }
+capp-cache = { path = "capp-cache", version = "0.8.0" }
+capp-config = { path = "capp-config", version = "0.8.0" }
+capp-queue = { path = "capp-queue", version = "0.8.0" }
+capp-router = { path = "capp-router", version = "0.8.0" }
+capp-urls = { path = "capp-urls", version = "0.8.0" }
 
 # Serialization
 serde = { version = "1", features = ["derive"] }
@@ -44,15 +44,27 @@ tracing-subscriber = "0.3"
 
 # HTTP client
 reqwest = { version = "0.13", default-features = false, features = ["gzip", "rustls", "json"] }
-tokio = { version = "1.51", features = ["full"] }
+tokio = { version = "1.54", features = ["full"] }
+tower = { version = "0.5.3", features = ["util", "timeout", "load-shed", "limit", "buffer", "retry"] }
+
+# HTTP server bits (stats endpoint, test fixtures)
+bytes = "1.12"
+http-body-util = "0.1"
+hyper = { version = "1.13", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["full"] }
+pin-project-lite = "0.2"
 
 # Utils
 async-channel = "2"
 async-trait = { version = "0.1" }
 derive_builder = { version = "0.20" }
-uuid = { version = "1.23", features = ["v4", "v7", "serde"] }
+uuid = { version = "1.26", features = ["v4", "v7", "serde"] }
 rand = { version = "0.10" }
-regex = { version = "1.12" }
+regex = { version = "1.13" }
 url = { version = "2.5" }
-toml = "1.1.2"
-fjall = "3.1.8"
+toml = "1.2.3"
+
+# Queue backends
+fjall = "3.1.13"
+turso = { version = "=0.9.0-pre.6", default-features = false }
+surrealdb = { version = "4.0.1", default-features = false }

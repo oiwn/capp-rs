@@ -24,10 +24,10 @@ backoff = { version = "0.4", optional = true, features = ["tokio"] }
 
 [dev-dependencies]
 anyhow = { workspace = true }
-bytes = "1.11"
-http-body-util = "0.1"
-hyper = { version = "1.9", features = ["server", "http1"] }
-pin-project-lite = "0.2"
+bytes = { workspace = true }
+http-body-util = { workspace = true }
+hyper = { workspace = true }
+pin-project-lite = { workspace = true }
 tempfile = "3"
 
 [features]

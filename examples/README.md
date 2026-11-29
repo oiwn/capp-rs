@@ -51,6 +51,15 @@ Uses `capp-testkit` and verifies crawl coverage via the fixture stats endpoint.
 cargo run -p capp --features http --example local_blog_crawl
 ```
 
+## turso_queue.rs
+Round-robin crawl queue that shares one Turso database file with the
+application's own `pages` table. It recovers in-flight work on start, then
+reports queue depth with plain SQL. Fetches are simulated, so there are no
+network calls. Requires `--features turso`.
+```sh
+cargo run -p capp --features turso --example turso_queue [path/to/app.db]
+```
+
 ## otlp_heartbeat.rs
 Emits a heartbeat metric to verify OTLP ingestion. Requires `observability`.
 Defaults to `http://127.0.0.1:4318` (override with `OTEL_EXPORTER_OTLP_ENDPOINT`).

@@ -120,12 +120,12 @@ pub fn build_http_client(
         .connect_timeout(std::time::Duration::from_secs(params.connect_timeout))
         .user_agent(params.user_agent);
 
-    if let Some(proxy_provider) = params.proxy_provider {
-        if let Some(proxy_uri) = proxy_provider.get_proxy() {
-            client_builder = client_builder.proxy(
-                reqwest::Proxy::all(&proxy_uri).expect("Failed to create proxy"),
-            );
-        }
+    if let Some(proxy_provider) = params.proxy_provider
+        && let Some(proxy_uri) = proxy_provider.get_proxy()
+    {
+        client_builder = client_builder.proxy(
+            reqwest::Proxy::all(&proxy_uri).expect("Failed to create proxy"),
+        );
     }
 
     client_builder.build()

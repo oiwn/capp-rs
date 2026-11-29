@@ -1,0 +1,82 @@
+# cargo-deny configuration: https://embarkstudios.github.io/cargo-deny/
+# Run locally with `cargo deny --all-features check`.
+
+[graph]
+all-features = true
+
+[advisories]
+# Every ignore needs a reason and should be revisited on dependency bumps.
+ignore = [
+    # `backoff` / `instant` are unmaintained; used by capp-config's `http`
+    # feature. TODO: migrate capp-config to `backon`.
+    { id = "RUSTSEC-2025-0012", reason = "backoff unmaintained; migration to backon tracked" },
+    { id = "RUSTSEC-2024-0384", reason = "instant unmaintained; pulled by backoff" },
+    # chrono flagged unmaintained; used by capp-cache, turso and surrealdb.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained; no drop-in replacement across the dependency tree yet" },
+    # Transitive through the optional SurrealDB engine (surrealdb-core):
+    { id = "RUSTSEC-2025-0141", reason = "bincode unmaintained; via surrealmx (surrealdb kv-mem)" },
+    { id = "RUSTSEC-2026-0542", reason = "humantime unmaintained; via object_store (surrealdb-core)" },
+    { id = "RUSTSEC-2023-0071", reason = "rsa Marvin attack; via jsonwebtoken (surrealdb-core), no fixed release; capp does not use RSA JWTs" },
+    { id = "RUSTSEC-2026-0387", reason = "elliptic-curve timing; via jsonwebtoken (surrealdb-core); capp does not sign JWTs" },
+]
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "MPL-2.0",
+    "CC0-1.0",
+    "BSL-1.0",
+    "CDLA-Permissive-2.0",
+    "0BSD",
+    "Unlicense",
+]
+# SurrealDB crates have no `license` field; their BUSL-1.1 LICENSE file is
+# detected at ~0.87 confidence.
+confidence-threshold = 0.85
+
+# SurrealDB is source-available under the Business Source License. It is an
+# optional dependency (feature `surrealdb`); capp itself stays MIT.
+exceptions = [
+    { allow = ["BUSL-1.1"], crate = "surrealdb" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-catalog" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-cnf" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-collections" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-common" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-core" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-datastore" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-engine-api" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-engine-local" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-expr" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-iam" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-idx" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-keyspace-macro" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-kvs" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-kvs-any" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-kvs-mem" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-observe" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-parse-common" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-parser-next" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-rpc" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-runtime" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-stored-derive" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-strand" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-types" },
+    { allow = ["BUSL-1.1"], crate = "surrealdb-types-derive" },
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
