@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use opentelemetry::{KeyValue, global};
-use opentelemetry_otlp::{ExportConfig, WithExportConfig};
+use opentelemetry_otlp::WithExportConfig;
 use opentelemetry_sdk::{
     Resource,
     metrics::{PeriodicReader, SdkMeterProvider},
@@ -36,17 +36,18 @@ pub fn init_metrics(
     service_name: &str,
     endpoint: Option<&str>,
 ) -> anyhow::Result<MetricsHandle> {
+    // Expect base OTLP endpoint (no /v1/metrics suffix); defaults to local
+    // OTLP port. The exporter uses a programmatic endpoint verbatim, so the
+    // signal path is appended here.
+    let base = endpoint.unwrap_or("http://127.0.0.1:4318");
+    let metrics_endpoint = if base.ends_with("/v1/metrics") {
+        base.to_string()
+    } else {
+        format!("{}/v1/metrics", base.trim_end_matches('/'))
+    };
     let exporter = opentelemetry_otlp::MetricExporter::builder()
         .with_http()
-        .with_export_config(ExportConfig {
-            endpoint: Some(
-                endpoint
-                    // Expect base OTLP endpoint (no /v1/metrics suffix); defaults to local OTLP port.
-                    .unwrap_or("http://127.0.0.1:4318")
-                    .to_string(),
-            ),
-            ..Default::default()
-        })
+        .with_endpoint(metrics_endpoint)
         .build()?;
 
     let reader = PeriodicReader::builder(exporter)

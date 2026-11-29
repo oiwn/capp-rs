@@ -24,17 +24,16 @@ pub struct ProxyConfig {
 
 impl ProxyConfig {
     fn expand_uri(uri: &str) -> Vec<String> {
-        if let Some(captures) = PORT_RANGE_RE.captures(uri) {
-            if let (Some(start), Some(end)) = (
+        if let Some(captures) = PORT_RANGE_RE.captures(uri)
+            && let (Some(start), Some(end)) = (
                 captures.get(1).and_then(|m| m.as_str().parse::<u16>().ok()),
                 captures.get(2).and_then(|m| m.as_str().parse::<u16>().ok()),
-            ) {
-                if start <= end {
-                    return (start..=end)
-                        .map(|port| uri.replace(&captures[0], &port.to_string()))
-                        .collect();
-                }
-            }
+            )
+            && start <= end
+        {
+            return (start..=end)
+                .map(|port| uri.replace(&captures[0], &port.to_string()))
+                .collect();
         }
         vec![uri.to_string()]
     }

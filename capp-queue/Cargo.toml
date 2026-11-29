@@ -10,8 +10,6 @@ repository.workspace = true
 
 
 [dependencies]
-tracing = { workspace = true }
-tracing-subscriber = { workspace = true }
 tokio = { workspace = true }
 thiserror = { workspace = true }
 serde = { workspace = true }
@@ -19,23 +17,28 @@ serde_json = { workspace = true }
 async-trait = { workspace = true }
 uuid = { workspace = true }
 fjall = { workspace = true, optional = true }
-tower = { version = "0.5.3", features = ["util", "timeout", "load-shed", "limit", "buffer", "retry"] }
+turso = { workspace = true, optional = true }
+surrealdb = { workspace = true, optional = true }
 
 [dev-dependencies]
-dotenvy = "0.15"
-tokio = { version = "1.51", features = ["full", "test-util"] }
-serial_test = "3"
-criterion = { version = "0.7", features = ["html_reports"] }
+tokio = { workspace = true, features = ["test-util"] }
+criterion = { version = "0.8", features = ["html_reports"] }
 fake = { version = "5.1", features = ["derive", "url"] }
 tempfile = "3"
 
 [features]
 default = ["fjall"]
 fjall = ["dep:fjall"]
+turso = ["dep:turso"]
+surrealdb = ["dep:surrealdb"]
+# Convenience engine selectors for SurrealDB (also used by the test suite).
+surrealdb-mem = ["surrealdb", "surrealdb/kv-mem"]
+surrealdb-ws = ["surrealdb", "surrealdb/protocol-ws"]
 
 [[bench]]
 name = "fjall_bench"
 harness = false
+required-features = ["fjall"]
 
 [[bench]]
 name = "inmemory_bench"

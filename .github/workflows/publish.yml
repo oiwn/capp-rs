@@ -1,23 +1,30 @@
+# Publishes every workspace crate (in dependency order) when
+# `workspace.package.version` in Cargo.toml changes on main.
 name: Publish to crates.io
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - "Cargo.toml"
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
   check-version:
     runs-on: ubuntu-latest
     outputs:
       should_publish: ${{ steps.compare_versions.outputs.should_publish }}
-
+      version: ${{ steps.compare_versions.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 2
 
       - name: Compare versions
         id: compare_versions
@@ -36,12 +43,12 @@ jobs:
 
           echo "Current version: $CURRENT_VERSION"
           echo "Previous version: $PREVIOUS_VERSION"
+          echo "version=$CURRENT_VERSION" >> "$GITHUB_OUTPUT"
 
-          if [ "$CURRENT_VERSION" != "$PREVIOUS_VERSION" ]; then
-            echo "Version changed from $PREVIOUS_VERSION to $CURRENT_VERSION"
+          if [ "$CURRENT_VERSION" != "$PREVIOUS_VERSION" ] \
+            || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "should_publish=true" >> "$GITHUB_OUTPUT"
           else
-            echo "Version unchanged"
             echo "should_publish=false" >> "$GITHUB_OUTPUT"
           fi
 
@@ -49,15 +56,23 @@ jobs:
     needs: check-version
     if: needs.check-version.outputs.should_publish == 'true'
     runs-on: ubuntu-latest
-
+    environment: crates-io
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: package
 
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+      # Gate the release on the fast suite; the heavy one already ran on the
+      # PR into main (integration.yml).
+      - name: Tests
+        run: cargo test --workspace
 
       - name: Check publishability
         run: cargo publish --workspace --dry-run
 
-      - name: Publish to crates.io
-        run: cargo publish --workspace --token "${{ secrets.CRATES_IO_TOKEN }}"
+      - name: Publish v${{ needs.check-version.outputs.version }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_TOKEN }}
+        run: cargo publish --workspace

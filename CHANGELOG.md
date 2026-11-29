@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.8.0
+
+### Added
+
+- **Turso queue backend** (feature `turso`, `turso = 0.9.0-pre.6`):
+  - `TursoTaskQueue` and `TursoRoundRobinTaskQueue`, stored in a plain SQL
+    table `{prefix}tasks` (created on first open, indexed on
+    `(state, tag, queued_at)`).
+  - Open from a path or `:memory:`, or share an existing `turso::Database`
+    with the application's tables via `from_database`.
+  - `TursoQueueConfig` sets the table prefix, an optional `done` retention
+    window, and opt-in MVCC (`BEGIN CONCURRENT`).
+- **SurrealDB queue backend** (feature `surrealdb`, `surrealdb = 4.0.1`):
+  - `SurrealTaskQueue` and `SurrealRoundRobinTaskQueue`, generic over any
+    `Surreal<C>` engine.
+  - Atomic claims via conditional `UPDATE`, with retries on SurrealDB's
+    retryable transaction conflicts.
+  - Convenience features `surrealdb-mem` and `surrealdb-ws`.
+- `capp_queue::turso` / `capp_queue::surrealdb` re-export the drivers, and
+  `capp` exposes the `turso`, `surrealdb`, `surrealdb-mem` and
+  `surrealdb-ws` features.
+- A shared `TaskQueue` conformance suite (`capp-queue/tests/conformance`)
+  runs against memory, fjall, turso (WAL and MVCC) and surrealdb (embedded
+  and server). It covers ordering, ack/nack, retry, crash recovery,
+  round-robin fairness and concurrent consumers.
+- `examples/turso_queue.rs`: a queue sharing one database file with app
+  tables.
+
+### Changed
+
+- **Breaking:** `TaskQueueError` is now `#[non_exhaustive]` and gained
+  feature-gated `Turso` and `Surreal` variants.
+- **Breaking:** MSRV raised from 1.85 to 1.95 (required by the new backends'
+  dependencies).
+- **Breaking:** `opentelemetry*` 0.31 → 0.33. `observability::init_metrics`
+  still takes a base OTLP endpoint and appends `/v1/metrics`.
+- `InMemoryTaskQueue::recover_inflight` now puts recovered tasks back at the
+  front (oldest first) instead of the back, matching the persistent
+  backends.
+- The round-robin rotation logic moved into a shared module, used by the
+  fjall, turso and surrealdb round-robin queues. Behaviour is unchanged.
+- Dependency refresh (tokio 1.54, fjall 3.1.13, scraper 0.29, criterion 0.8,
+  …). Shared versions now live in `[workspace.dependencies]`.
+- `hyper-util` is only pulled in by the `stats-http` feature.
+- Removed the unused `tracing`, `tracing-subscriber`, `tower`, `dotenvy` and
+  `serial_test` dependencies from `capp-queue`.
+
+### CI
+
+- `ci.yml` covers fmt, clippy, tests (nextest), Windows unit tests and the
+  publish dry-run.
+- `integration.yml` covers Turso, SurrealDB embedded and server (docker),
+  all-features clippy and docs, MSRV and coverage.
+- `audit.yml` runs cargo-deny with `deny.toml`.
+- All workflows use current action versions with `Swatinem/rust-cache`.
+- The docs job now actually denies warnings. The old job set lowercase
+  `rustdocflags`, which had no effect.
+
 ## 0.7.2
 
 First successful crates.io release of the split workspace crates

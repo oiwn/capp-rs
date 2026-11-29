@@ -1,10 +1,11 @@
-use std::{collections::HashSet, marker::PhantomData, path::Path, sync::Mutex};
+use std::{marker::PhantomData, path::Path, sync::Mutex};
 
 use async_trait::async_trait;
 use fjall::{Database, Keyspace, KeyspaceCreateOptions, PersistMode};
 use serde::{Serialize, de::DeserializeOwned};
 use uuid::Uuid;
 
+use super::rotation::RotationState;
 use crate::{HasTagKey, Task, TaskId, TaskQueue, TaskQueueError, TaskSerializer};
 
 /// Round-robin Fjall task queue.
@@ -36,21 +37,6 @@ where
     _marker: PhantomData<(D, S)>,
 }
 
-#[derive(Debug, Default)]
-struct RotationState {
-    active: Vec<String>,
-    cursor: usize,
-    present: HashSet<String>,
-}
-
-impl RotationState {
-    fn ensure(&mut self, tag: &str) {
-        if self.present.insert(tag.to_string()) {
-            self.active.push(tag.to_string());
-        }
-    }
-}
-
 impl<D, S> FjallRoundRobinTaskQueue<D, S>
 where
     D: HasTagKey,
@@ -77,22 +63,12 @@ where
     }
 
     fn rebuild_state(queue: &Keyspace) -> Result<RotationState, TaskQueueError> {
-        let mut present: HashSet<String> = HashSet::new();
-        let mut active: Vec<String> = Vec::new();
+        let mut tags = Vec::new();
         for item in queue.iter() {
             let (key, _) = item.into_inner()?;
-            let tag = decode_tag_from_key(&key)?.to_string();
-            if present.insert(tag.clone()) {
-                active.push(tag);
-            }
+            tags.push(decode_tag_from_key(&key)?.to_string());
         }
-        // Deterministic order across restarts.
-        active.sort();
-        Ok(RotationState {
-            active,
-            cursor: 0,
-            present,
-        })
+        Ok(RotationState::from_tags(tags))
     }
 
     fn task_id_to_bytes(task_id: &TaskId) -> [u8; 16] {
@@ -132,13 +108,10 @@ where
     async fn pop(&self) -> Result<Task<D>, TaskQueueError> {
         let mut state = self.state.lock().unwrap();
 
-        if state.active.is_empty() {
+        if state.is_empty() {
             return Err(TaskQueueError::QueueEmpty);
         }
-        let n = state.active.len();
-        for step in 0..n {
-            let idx = (state.cursor + step) % n;
-            let tag = state.active[idx].clone();
+        for (idx, tag) in state.scan() {
             let prefix = encode_tag_prefix(&tag);
 
             let Some(guard) = self.queue.prefix(&prefix).next() else {
@@ -161,7 +134,7 @@ where
                 .ok_or(TaskQueueError::TaskNotFound(task_id))?;
             let task = S::deserialize_task::<D>(&task_bytes)?;
 
-            state.cursor = (idx + 1) % n;
+            state.advance_past(idx);
             return Ok(task);
         }
         Err(TaskQueueError::QueueEmpty)

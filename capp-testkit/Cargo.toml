@@ -11,10 +11,10 @@ publish = false
 
 [dependencies]
 anyhow = { workspace = true }
-bytes = "1.11"
-http-body-util = "0.1"
-hyper = { version = "1.9", features = ["server", "http1"] }
-pin-project-lite = "0.2"
+bytes = { workspace = true }
+http-body-util = { workspace = true }
+hyper = { workspace = true }
+pin-project-lite = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }

@@ -1,0 +1,141 @@
+# Heavy checks: database-backed queue backends (Turso, SurrealDB embedded and
+# server), all-features lints/docs, MSRV and coverage. Runs on PRs to main,
+# pushes to main, weekly, and on demand.
+name: Integration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # SurrealDB's query engine needs a deep stack in unoptimized test builds
+  # (also set in .cargo/config.toml for local runs).
+  RUST_MIN_STACK: "16777216"
+  SURREAL_IMAGE: surrealdb/surrealdb:v4
+  SURREAL_URL: ws://127.0.0.1:8000
+
+jobs:
+  turso:
+    name: Turso backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: turso
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - name: Conformance + unit tests
+        run: cargo nextest run -p capp-queue --features turso --no-fail-fast
+      - name: Example (queue sharing the app database)
+        run: cargo run -p capp --features turso --example turso_queue -- "$RUNNER_TEMP/app.db"
+
+  surrealdb:
+    name: SurrealDB backend (embedded + server)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: surrealdb
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      # Service containers can't take a command, so start the server here.
+      - name: Start SurrealDB server
+        run: |
+          docker run -d --name surrealdb -p 8000:8000 "$SURREAL_IMAGE" \
+            start --user root --pass root memory
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/health && exit 0
+            sleep 1
+          done
+          docker logs surrealdb
+          exit 1
+      - name: Conformance (embedded mem:// and server, incl. ignored)
+        run: >-
+          cargo nextest run -p capp-queue
+          --features surrealdb-mem,surrealdb-ws
+          --run-ignored all --no-fail-fast
+      - name: Server logs
+        if: failure()
+        run: docker logs surrealdb
+
+  all-features:
+    name: Clippy + docs (all features)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: all-features
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - name: Docs
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --workspace --no-deps --all-features
+
+  msrv:
+    name: MSRV (1.95)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.95
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: msrv
+      - run: cargo check --workspace --all-targets --all-features
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: coverage
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov,cargo-nextest
+      - name: Start SurrealDB server
+        run: |
+          docker run -d --name surrealdb -p 8000:8000 "$SURREAL_IMAGE" \
+            start --user root --pass root memory
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/health && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Generate coverage
+        run: >-
+          cargo llvm-cov nextest --workspace --all-features
+          --run-ignored all --lcov --output-path lcov.info
+      - uses: codecov/codecov-action@v7
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: lcov.info
+          fail_ci_if_error: ${{ github.event_name != 'pull_request' }}

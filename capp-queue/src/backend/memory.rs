@@ -162,8 +162,12 @@ where
             .lock()
             .map_err(|e| TaskQueueError::QueueError(e.to_string()))?;
         let recovered = inflight.len() as u64;
-        for task_id in inflight.drain().map(|(id, _)| id) {
-            list.push_back(task_id);
+        // Recovered work goes back to the front, oldest first (uuid v7 is
+        // time-ordered), matching the persistent backends' FIFO position.
+        let mut ids: Vec<TaskId> = inflight.drain().map(|(id, _)| id).collect();
+        ids.sort_by_key(|id| id.get());
+        for task_id in ids.into_iter().rev() {
+            list.push_front(task_id);
         }
         Ok(recovered)
     }

@@ -5,7 +5,7 @@
 //! ## Features
 //!
 //! - **Asynchronous Task Management**: Utilize tokio-based asynchronous processing for efficient, non-blocking execution of tasks.
-//! - **Flexible Task Queue**: Use in-memory queues for tests and lightweight runs, and Fjall for persistent task storage.
+//! - **Flexible Task Queue**: Use in-memory queues for tests and lightweight runs, and Fjall (default), Turso (`turso` feature) or SurrealDB (`surrealdb` feature) for persistent task storage.
 //! - **Round-Robin Task Distribution**: Ensure fair distribution of tasks across different domains or categories.
 //! - **Configurable Workers**: Set up and manage multiple worker instances to process tasks concurrently.
 //! - **Error Handling and Retry Mechanisms**: Robust error handling with configurable retry policies for failed tasks.
@@ -29,7 +29,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! capp = "0.5"
+//! capp = "0.8"
 //! ```
 //!
 //! Check examples!

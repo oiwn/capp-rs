@@ -1,0 +1,93 @@
+# Fast checks on every push/PR: formatting, lints, tests and packaging for
+# the default + light feature sets. Heavy database backends (Turso,
+# SurrealDB), MSRV, docs and coverage live in integration.yml.
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # Light capp features (everything except the database backends).
+  LIGHT_FEATURES: http,router,healthcheck,cache,urls,stats-http,observability
+
+jobs:
+  fmt:
+    name: Formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - run: cargo fmt --all -- --check
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: light
+      - name: Clippy (default features)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Clippy (light capp features)
+        run: cargo clippy -p capp --all-targets --features "$LIGHT_FEATURES" -- -D warnings
+      - name: Clippy (capp-queue without default features)
+        run: cargo clippy -p capp-queue --all-targets --no-default-features -- -D warnings
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: light
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - name: Unit + integration tests
+        run: cargo nextest run --workspace --no-fail-fast
+      - name: Doc tests
+        run: cargo test --workspace --doc
+
+  # Unit tests only, as before (macOS stays off: timing-sensitive tests).
+  windows:
+    name: Tests (windows, unit)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows
+      - run: cargo test --workspace --lib --no-default-features
+
+  package:
+    name: Package (publish dry-run)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: package
+      - run: cargo publish --workspace --dry-run
